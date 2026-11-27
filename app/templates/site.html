@@ -8,9 +8,13 @@
   <title>{{ loc(item,'name') ~ ' — ' if item else '' }}{{ settings.brand }}{% if page!='home' and not item %} — {{ page|capitalize }}{% endif %}</title>
   <link rel="icon" type="image/png" href="/static/images/brand/favicon.png">
   <script>{{ theme_bootstrap|safe }}</script>
+  {% if page == 'home' %}
+    {% set hero_src = media_url(settings.hero) %}
+    {% if hero_src %}<link rel="preload" as="image" href="{{ hero_src }}" fetchpriority="high">
+    {% else %}<link rel="preload" as="image" imagesrcset="/static/images/engineering-720.webp 720w, /static/images/engineering.webp 1440w" imagesizes="(max-width: 760px) 100vw, 48vw" fetchpriority="high">{% endif %}
+  {% endif %}
   {% for font_url in font_preloads['ar' if ar else 'en'] %}<link rel="preload" href="{{ font_url }}" as="font" type="font/woff2" crossorigin="anonymous">{% endfor %}
   <link rel="stylesheet" href="{{ asset_url('fonts.css') }}">
-  <script>{{ font_bootstrap|safe }}</script>
   <link rel="stylesheet" href="{{ asset_url('editorial.css') }}">
   {% if page in ['admin','portal'] %}<link rel="stylesheet" href="{{ asset_url('workspace.css') }}">{% endif %}
   <link rel="stylesheet" href="{{ asset_url('branding.css') }}">
@@ -19,6 +23,7 @@
 {% from 'components.html' import icon,brand,heading,action,photo,services,projects,articles,clients,technologies,process,team,cta,paragraphs with context %}
 {% set menu=[('/','Home','الرئيسية'),('/services','Services','الخدمات'),('/portfolio','Our work','أعمالنا'),('/about','About us','من نحن'),('/blog','Blog','المدونة'),('/contact','Contact','تواصل معنا')] %}
 <body>
+{{ inline_icons|safe }}
 <div class="site" id="site" dir="{{ 'rtl' if ar else 'ltr' }}" data-lang="{{ 'ar' if ar else 'en' }}" data-logo="{{ media_url(settings.logo) or default_logo }}" data-default-logo="{{ default_logo }}" data-brand="{{ settings.brand }}">
   <a class="skip-link" href="#main">{{ t('Skip to content','انتقل إلى المحتوى') }}</a>
   <header class="header">

@@ -40,14 +40,14 @@ function closeMenu(focus=false){
   $('#navlinks')?.classList.remove('open');
   $('#menu')?.setAttribute('aria-expanded','false');
   $('#menu')?.setAttribute('aria-label',t('Open navigation','فتح القائمة'));
-  $('#menu use')?.setAttribute('href','/static/icons.svg#menu');
+  $('#menu use')?.setAttribute('href','#ax-icon-menu');
   if(focus)$('#menu')?.focus();
 }
 $('#menu')?.addEventListener('click',()=>{
   const open=$('#navlinks').classList.toggle('open');
   $('#menu').setAttribute('aria-expanded',String(open));
   $('#menu').setAttribute('aria-label',open?t('Close navigation','إغلاق القائمة'):t('Open navigation','فتح القائمة'));
-  $('#menu use')?.setAttribute('href','/static/icons.svg#'+(open?'close':'menu'));
+  $('#menu use')?.setAttribute('href','#ax-icon-'+(open?'close':'menu'));
 });
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('#navlinks')?.classList.contains('open'))closeMenu(true);});
 document.addEventListener('click',event=>{if(!event.target.closest('.header'))closeMenu();});
@@ -70,7 +70,7 @@ async function api(path,method='GET',body){const r=await fetch('/api'+path,{meth
 const formData=f=>Object.fromEntries(new FormData(f));
 $('#inquiry')?.addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,b=$('button[type=submit]',f),status=$('#inquiry-status');b.disabled=true;f.setAttribute('aria-busy','true');status.className='full form-status';status.textContent=t('Sending your enquiry…','جارٍ إرسال طلبك…');try{await api('/inquiries','POST',formData(f));f.reset();status.className='full success';status.textContent=t('Your enquiry has been received. Thank you for telling us about your project.','وصلنا طلبك. شكراً لمشاركتنا تفاصيل مشروعك.');}catch(x){status.className='full error';status.textContent=x.message}finally{b.disabled=false;f.removeAttribute('aria-busy')}});
 $('#inquiry button[type=submit]')?.removeAttribute('disabled');
-const glyph=name=>`<svg class="ui-icon" aria-hidden="true"><use href="/static/icons.svg#${name}"/></svg>`;
+const glyph=name=>`<svg class="ui-icon" aria-hidden="true"><use href="#ax-icon-${name}"/></svg>`;
 const initials=name=>{const parts=String(name||'A').trim().split(/\s+/);return (parts[0][0]+(parts.length>1?parts.at(-1)[0]:'')).toLocaleUpperCase();};
 function workspaceBrand(className,link=false){
   const light='/static/images/brand/axiora-horizontal-light.svg';

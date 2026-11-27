@@ -1,4 +1,4 @@
-import os, json, secrets, hashlib, hmac, re, time
+import os, json, secrets, hashlib, hmac, re, time, base64
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Literal
@@ -433,7 +433,16 @@ ASSET_VERSIONS={name:static_version(name) for name in ('fonts.css','editorial.cs
 def asset_url(name):
     return '/static/'+name+'?v='+ASSET_VERSIONS[name]
 
-templates.env.globals.update(asset_url=asset_url,theme_bootstrap=(HERE/'static/theme-init.js').read_text(encoding='utf-8'),font_bootstrap=(HERE/'static/font-loading.js').read_text(encoding='utf-8'),font_preloads=json.loads((HERE/'static/fonts/manifest.json').read_text(encoding='utf-8'))['preload'],media_url=media_url,public_link=public_link,details=content_details,monogram=monogram,content_date=content_date,reading_minutes=reading_minutes,default_logo=DEFAULT_LOGO)
+# Small built-in vector assets arrive with the HTML instead of waiting for another HTTP request.
+def inline_logo(theme):
+    svg=HERE/'static/images/brand'/f'axiora-horizontal-{theme}.svg'
+    return 'data:image/svg+xml;base64,'+base64.b64encode(svg.read_bytes()).decode('ascii')
+
+inline_icons=(HERE/'static/icons.svg').read_text(encoding='utf-8').replace('id="','id="ax-icon-').replace(
+    '<svg ', '<svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;overflow:hidden;pointer-events:none" ',1)
+templates.env.globals.update(inline_logo=inline_logo,inline_icons=inline_icons)
+
+templates.env.globals.update(asset_url=asset_url,theme_bootstrap=(HERE/'static/theme-init.js').read_text(encoding='utf-8'),font_preloads=json.loads((HERE/'static/fonts/manifest.json').read_text(encoding='utf-8'))['preload'],media_url=media_url,public_link=public_link,details=content_details,monogram=monogram,content_date=content_date,reading_minutes=reading_minutes,default_logo=DEFAULT_LOGO)
 PAGES={'services':'services','portfolio':'projects','products':'products','blog':'articles','careers':'jobs','clients':'clients','about':None,'contact':None,'request':None,'privacy':None,'admin':None,'portal':None}
 @app.get('/',response_class=HTMLResponse,include_in_schema=False)
 @app.get('/{page}',response_class=HTMLResponse,include_in_schema=False)

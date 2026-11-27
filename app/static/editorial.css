@@ -45,3 +45,6 @@
 #theme.theme-toggle:hover{background:var(--soft);border-color:var(--line)}
 #theme.theme-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 
+
+/* A tiny first-paint preview of the bundled hero, without another network request. */
+.hero-image.default-hero{background-image:url("data:image/webp;base64,UklGRjQCAABXRUJQVlA4ICgCAACQCwCdASpAACsAPwF2sFOrJyQiqBVbiWAgCWUAxN9vLH+T+oWvgdm6sLccuMAqUoZ3997Ob/rkSKBdJi1Kdhn/qRtl/T4XoW35SK4VWuLNkTBXO7zBvD+5Nyhzj1SpOKNN8r7eWAD2pMfMQet801XmbuovrVhdLNeKmt1LLKFvg0ILrhUEu5yeUYbMEP0QLq2/R/5ssXehiE4j7+v1dkS5WyhIv/IcPeadJ1K6vg9tfTADz4fXRZSd4DVVq68p4manHbnqqYX/cjZWjyBAWLLO/s7Zn+pRGLJbhNumk1VmsubMYix+A35Xbjnvw7J47TqCmPwsTFv/621ruWAz3WTfiCibVM0TLkiPc8mDEG+3iTfip1kLH0fpvHnW4Uo7iAQ3zXtYmWe0N+/LEhNXG/16dyHjzs3MRyZKV/mO3qGgUSMK82hGXFaJGw9RwncamE9Gzk/2lzL6hfkYpxb4tAsVZA6R1K3sMN40A8EaefVLnniDQP3NKrh+8IvesYLQjFWhfMF5mHYRL9gDWHdN9G9IO+RjkxnvooCFOPqcDvDDjA4esQvA2mcCKT+h6rxOLVot3+kdpYoFY7IJEXSgZa4sqElOrxBkXZw/vSE1kVH7nggmII2UdeCTYJeuykaImrQa9p/GEZorqwxtJA68xhNuR/Y1GeVUYV6YRjog8adFcNVzKyPGumjPu/4V6o9yiEgTTH9F4iXKx4zQLh/GA/S6SXCE985QAAA=");background-size:cover;background-position:center}

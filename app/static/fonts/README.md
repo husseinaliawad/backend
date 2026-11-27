@@ -37,32 +37,15 @@ the complete available collection, not the payload fetched on every page.
 
 ## Loading behavior
 
-`/static/fonts.css` supplies the original `@font-face` declarations and Unicode
-ranges with `font-display: block`, before the main design styles. The template
-preloads only the chosen language's critical subsets, using exactly the same
-URLs as the declarations and anonymous font CORS mode:
+Local font declarations use `font-display: swap`, allowing readable system
+fallback text immediately if a font is not cached. Critical Arabic script fonts
+and the English Manrope Latin font are preloaded using the identical CSS URLs.
+Other subsets load on demand. No script hides text, waits for all fonts, or
+pins a fallback after a timeout. The original typefaces appear when ready.
 
-- English: the Latin Manrope variable file, covering every English UI weight.
-- Arabic: Arabic/Latin Alexandria and Arabic/Latin IBM Plex Sans Arabic at the
-  three existing body/UI weights. These also cover mixed Latin names and numbers.
-
-`/static/font-loading.js` runs inline in the head after the font declarations,
-following the existing inline theme bootstrap pattern. It explicitly requests
-the critical faces and waits for the parsed page's actually used fonts. Only
-glyph painting is suppressed briefly: images, vector logos, SVG icons, layout,
-buttons, and backgrounds remain present. There is no loading screen and no
-storage flag that incorrectly assumes a font is ready in a new document.
-
-The readiness wait has a 1.8-second deadline. On failure or timeout the page uses
-the existing system fallback stack for that document; a late download does not
-cause a second font replacement. Future navigation can retry using the HTTP
-cache. Without JavaScript or the Font Loading API, the browser's finite native
-`font-display: block` period provides the fallback and readable text. Exceptional
-slow/failing requests can therefore show system fonts; permanent invisible text
-is avoided. No font properties are changed in the normal successful path.
-
-Dark/light changes do not rerun the loader or change font selection. The same
-head is shared by public pages, administration, sign-in, and the client portal.
+This intentionally prioritizes immediate readability over preventing every
+possible font swap on a cold or slow connection. Dark/light switching does not
+change font loading. Font files and license notices are unchanged.
 
 ## Caching and deployment
 

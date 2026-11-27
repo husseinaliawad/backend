@@ -134,13 +134,9 @@
     ],
     "ar": [
       "/static/fonts/alexandria/alexandria-arabic-400-600.9e15230cd7c0.woff2",
-      "/static/fonts/alexandria/alexandria-latin-400-600.a2aee050b6e9.woff2",
       "/static/fonts/ibmplexsansarabic/ibmplexsansarabic-arabic-400.6010e7fd0dce.woff2",
-      "/static/fonts/ibmplexsansarabic/ibmplexsansarabic-latin-400.9ed8dcb02e6c.woff2",
       "/static/fonts/ibmplexsansarabic/ibmplexsansarabic-arabic-500.90aef64fea97.woff2",
-      "/static/fonts/ibmplexsansarabic/ibmplexsansarabic-latin-500.be6a3b2e37f3.woff2",
-      "/static/fonts/ibmplexsansarabic/ibmplexsansarabic-arabic-600.16734a5adb27.woff2",
-      "/static/fonts/ibmplexsansarabic/ibmplexsansarabic-latin-600.63f4757271e4.woff2"
+      "/static/fonts/ibmplexsansarabic/ibmplexsansarabic-arabic-600.16734a5adb27.woff2"
     ]
   }
 }

@@ -1,10 +1,10 @@
-{% macro icon(name) -%}<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/static/icons.svg#{{ name }}"/></svg>{%- endmacro %}
+{% macro icon(name) -%}<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ax-icon-{{ name }}"/></svg>{%- endmacro %}
 {% macro brand() -%}
 {% set logo=media_url(settings.logo) %}
 <a class="brand" href="/" dir="ltr" aria-label="{{ settings.brand }} — {{ t('Home','الرئيسية') }}">
   <span class="brand-artwork" data-brand-artwork>
-    <img class="brand-variant brand-light" src="/static/images/brand/axiora-horizontal-light.svg" width="170" height="42" alt="" data-brand-variant="light">
-    <img class="brand-variant brand-dark" src="/static/images/brand/axiora-horizontal-dark.svg" width="170" height="42" alt="" data-brand-variant="dark">
+    <img class="brand-variant brand-light" src="{{ inline_logo('light') }}" width="170" height="42" alt="" data-brand-variant="light">
+    <img class="brand-variant brand-dark" src="{{ inline_logo('dark') }}" width="170" height="42" alt="" data-brand-variant="dark">
     {% if logo and logo not in [default_logo,'/static/images/brand/axiora-horizontal-light.svg','/static/images/brand/axiora-horizontal-dark.svg'] %}<img class="brand-custom" src="{{ logo }}" width="170" height="42" alt="" data-brand-custom>{% endif %}
     <span class="brand-text-fallback" aria-hidden="true">{{ settings.brand }}</span>
   </span>
