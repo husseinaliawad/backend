@@ -8,6 +8,7 @@ import urllib.error
 import urllib.request
 import http.cookiejar
 from urllib.parse import urlsplit
+from app.project_catalog import PROJECTS, same_project
 
 PROFILE = 'https://www.linkedin.com/in/hussein-aoad/'
 DEFAULT_SITE = 'https://axiora-jvde.onrender.com'
@@ -21,10 +22,7 @@ CONTENT = {
         'Founder of AXIORA and software developer with experience in Laravel web applications, freelance development and mobile application integration.',
         'مؤسس AXIORA ومطور برمجيات لديه خبرة في تطبيقات الويب باستخدام Laravel والعمل الحر وربط تطبيقات الموبايل بالخدمات الخلفية.', url=PROFILE, order=0)],
     'projects': [
-        item('Tawkid Learning Platform', 'منصة توكيد التعليمية', 'Founder’s previous work', 'من أعمال المؤسس السابقة',
-             'Enhancements to an existing Saudi online learning platform: Zoom lecture access for students and teachers and an administration dashboard for managing their accounts.',
-             'تطويرات على منصة تعليمية سعودية قائمة، تشمل إتاحة حضور المحاضرات عبر Zoom للطلاب والمعلمين ولوحة إدارة لإضافة حساباتهم وإدارتها.',
-             url='https://tawkidsa.com', extra='Scope: enhancements to an existing platform, not original development of the entire platform. Source: founder’s public LinkedIn post. Preview artwork is illustrative.', extra_ar='نطاق العمل: تطويرات على منصة قائمة، وليس بناء المنصة كاملة. المصدر: منشور المؤسس العام على LinkedIn. الرسم المعروض توضيحي.', featured=True, order=0),
+        *[dict(project) for project in PROJECTS],
         item('Freelance Website Development', 'تطوير مواقع إلكترونية بالعمل الحر', 'Founder’s previous work', 'من أعمال المؤسس السابقة',
              'Freelance website development work involving Laravel and Django, shared through the founder’s Khamsat work updates.',
              'أعمال تطوير مواقع إلكترونية باستخدام Laravel وDjango ضمن العمل الحر، وفق منشورات المؤسس عن أعماله على خمسات.',
@@ -84,9 +82,9 @@ def import_content(api, include_demo=False):
         names={str(x['name']).strip().casefold() for x in existing}
         for entry in entries + (DEMO.get(kind,[]) if include_demo else []):
             key=entry['name'].strip().casefold()
-            if key in names:
+            if key in names or (kind=='projects' and any(same_project(record,entry) for record in existing)):
                 print('SKIP:',kind,entry['name']); result['skipped']+=1; continue
-            api.call('POST',path,entry); names.add(key); result['added']+=1
+            api.call('POST',path,entry); names.add(key); existing.append(entry); result['added']+=1
             print('ADD:',kind,entry['name'])
     if include_demo:
         for kind in set(DEMO)-set(CONTENT):

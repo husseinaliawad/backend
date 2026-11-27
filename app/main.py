@@ -11,6 +11,10 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import create_engine, String, Text, Integer, select, ForeignKey
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, Session
 from PIL import Image, ImageOps
+from app.project_catalog import BUNDLED_PROJECT_IMAGES
+from app.project_seed import find_duplicate_project, seed_portfolio_projects
+
+DEFAULT_LOGO='/static/images/brand/axiora-software-studio-logo.png'
 
 BASE = Path(os.getenv('DATA_DIR','./data')).resolve(); BASE.mkdir(parents=True,exist_ok=True)
 UPLOADS = BASE/'uploads'; UPLOADS.mkdir(exist_ok=True)
@@ -60,6 +64,7 @@ def admin(user:User=Depends(current)):
 
 def safe_url(value, *, image=False):
     if not value: return ''
+    if image and value in (BUNDLED_PROJECT_IMAGES|{DEFAULT_LOGO}): return value
     if image and re.fullmatch(r'/api/media/[a-f0-9]{32}\.webp',value): return value
     p=urlparse(value)
     if p.scheme not in ('http','https') or not p.hostname or p.username or p.password: raise ValueError('Use a valid HTTP(S) URL')
@@ -97,7 +102,7 @@ class Settings(BaseModel):
     phone:str=Field(default='',max_length=80)
     address:str=Field(default='',max_length=250)
     address_ar:str=Field(default='',max_length=250)
-    logo:str=Field(default='',max_length=2000)
+    logo:str=Field(default=DEFAULT_LOGO,max_length=2000)
     hero:str=Field(default='',max_length=2000)
     linkedin:str=Field(default='',max_length=2000)
     github:str=Field(default='',max_length=2000)
@@ -167,6 +172,7 @@ async def lifespan(app):
             s.add(User(email=email,name='AXIORA Admin',role='admin',password=password_hash(pw))); s.commit()
             for i,(n,na,d,da,c) in enumerate(SERVICES): create(s,'services',Content(name=n,name_ar=na,description=d,description_ar=da,category=c,order=i).model_dump())
             for i,n in enumerate(['HTML5','CSS3','JavaScript','Python','FastAPI','SQLite','PostgreSQL']): create(s,'technologies',Content(name=n,order=i).model_dump())
+    seed_portfolio_projects(engine,Record)
     yield
 app=FastAPI(title='AXIORA API',lifespan=lifespan)
 app.mount('/api/media',StaticFiles(directory=UPLOADS),name='media')
@@ -226,9 +232,18 @@ async def upload(file:UploadFile=File(...),_:User=Depends(admin)):
 @app.get('/api/admin/content/{kind}')
 def list_content(kind:str,_:User=Depends(admin),s:Session=Depends(db)): kind_check(kind); return records(s,kind)
 @app.post('/api/admin/content/{kind}',status_code=201)
-def add_content(kind:str,data:Content,_:User=Depends(admin),s:Session=Depends(db)): kind_check(kind); return create(s,kind,data.model_dump())
+def add_content(kind:str,data:Content,_:User=Depends(admin),s:Session=Depends(db)):
+    kind_check(kind)
+    if kind=='projects' and find_duplicate_project(s,Record,data.model_dump()):
+        raise HTTPException(409,'A portfolio project with this URL or name already exists.')
+    return create(s,kind,data.model_dump())
 @app.put('/api/admin/content/{kind}/{id}')
-def edit_content(kind:str,id:int,data:Content,_:User=Depends(admin),s:Session=Depends(db)): kind_check(kind); return update(s,get_record(s,kind,id),data.model_dump())
+def edit_content(kind:str,id:int,data:Content,_:User=Depends(admin),s:Session=Depends(db)):
+    kind_check(kind)
+    record=get_record(s,kind,id)
+    if kind=='projects' and find_duplicate_project(s,Record,data.model_dump(),exclude_id=id):
+        raise HTTPException(409,'A portfolio project with this URL or name already exists.')
+    return update(s,record,data.model_dump())
 @app.delete('/api/admin/content/{kind}/{id}')
 def delete_content(kind:str,id:int,_:User=Depends(admin),s:Session=Depends(db)): kind_check(kind); s.delete(get_record(s,kind,id)); s.commit(); return {'ok':True}
 @app.get('/api/admin/inquiries')
@@ -291,14 +306,76 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 HERE=Path(__file__).resolve().parent
 app.mount('/static',StaticFiles(directory=HERE/'static'),name='static')
 templates=Jinja2Templates(directory=HERE/'templates')
-PAGES={'services':'services','portfolio':'projects','products':'products','blog':'articles','careers':'jobs','technologies':'technologies','clients':'clients','about':None,'contact':None,'request':None,'privacy':None,'admin':None,'portal':None}
+
+# Presentation helpers only: stored records and upload paths are never rewritten.
+def media_url(value):
+    value=str(value or '').strip().replace('\\','/')
+    if not value or any(c in value for c in ('\r','\n','\x00')): return ''
+    try: parsed=urlparse(value)
+    except ValueError: return ''
+    if parsed.scheme in ('http','https') and parsed.hostname and not (parsed.username or parsed.password):
+        if parsed.hostname in ('localhost','127.0.0.1') and parsed.path.startswith('/api/media/'):
+            return parsed.path
+        return value
+    if parsed.scheme or parsed.netloc or '..' in parsed.path.split('/'): return ''
+    path=parsed.path.lstrip('/')
+    if path.startswith(('static/','api/media/')): return '/'+path
+    for prefix in ('data/uploads/','uploads/','media/'):
+        if path.startswith(prefix): return '/api/media/'+path[len(prefix):]
+    if re.fullmatch(r'[a-f0-9]{32}\.webp',path): return '/api/media/'+path
+    return ''
+
+def public_link(value):
+    value=str(value or '').strip()
+    try: parsed=urlparse(value)
+    except ValueError: return ''
+    return value if parsed.scheme in ('http','https') and parsed.hostname and not (parsed.username or parsed.password) else ''
+
+def content_details(obj,ar=False):
+    raw=(obj.get('extra_ar') if ar else '') or obj.get('extra','')
+    try:
+        structured=json.loads(raw)
+    except (ValueError,TypeError):
+        structured=None
+    allowed={'text','overview','objectives','solution','features','technologies','screenshots','experience','biography','published_at'}
+    if isinstance(structured,dict):
+        result={k:v for k,v in structured.items() if k in allowed and isinstance(v,(str,list))}
+        for k in ('features','technologies','screenshots'):
+            if k in result:
+                result[k]=[v for v in (result[k] if isinstance(result[k],list) else result[k].split(',')) if isinstance(v,str) and v.strip()]
+        for k in ('text','overview','objectives','solution','experience','biography','published_at'):
+            if k in result and not isinstance(result[k],str): result.pop(k)
+        return result
+    return {'text':raw}
+
+def monogram(name):
+    parts=str(name or 'A').split()
+    return ''.join(p[0] for p in (parts[:1] if len(parts)==1 else [parts[0],parts[-1]])).upper()
+
+def content_date(value):
+    try:
+        if isinstance(value,(int,float)): return datetime.fromtimestamp(value,timezone.utc).strftime('%Y-%m-%d')
+        return datetime.fromisoformat(str(value).replace('Z','+00:00')).strftime('%Y-%m-%d')
+    except (ValueError,TypeError,OverflowError,OSError): return ''
+
+def reading_minutes(obj,ar=False):
+    extra=content_details(obj,ar)
+    sections=[(obj.get('description_ar') if ar else '') or obj.get('description','')]
+    sections.extend(extra.get(k,'') for k in ('text','overview','objectives','solution'))
+    sections.extend(extra.get('features',[]))
+    text=' '.join(str(section) for section in sections)
+    return max(1,(len(text.split())+199)//200)
+
+templates.env.globals.update(media_url=media_url,public_link=public_link,details=content_details,monogram=monogram,content_date=content_date,reading_minutes=reading_minutes,default_logo=DEFAULT_LOGO)
+PAGES={'services':'services','portfolio':'projects','products':'products','blog':'articles','careers':'jobs','clients':'clients','about':None,'contact':None,'request':None,'privacy':None,'admin':None,'portal':None}
 @app.get('/',response_class=HTMLResponse,include_in_schema=False)
 @app.get('/{page}',response_class=HTMLResponse,include_in_schema=False)
 @app.get('/{page}/{item_id:int}',response_class=HTMLResponse,include_in_schema=False)
 def web_page(request:Request,page:str='home',item_id:int|None=None,s:Session=Depends(db)):
-    if page=='products':
+    if page in ('products','technologies'):
         lang=request.query_params.get('lang')
-        return RedirectResponse('/portfolio'+('?lang='+lang if lang in ('ar','en') else ''),status_code=307)
+        destination='/portfolio' if page=='products' else '/services'
+        return RedirectResponse(destination+('?lang='+lang if lang in ('ar','en') else ''),status_code=307)
     if page!='home' and page not in PAGES: raise HTTPException(404,'Page not found')
     data=public(s); kind=PAGES.get(page); item=None
     if item_id is not None:
@@ -308,6 +385,6 @@ def web_page(request:Request,page:str='home',item_id:int|None=None,s:Session=Dep
     ar=request.query_params.get('lang',request.cookies.get('axiora_lang','en'))=='ar'
     def t(en,arabic): return arabic if ar else en
     def loc(obj,key): return (obj.get(key+'_ar') if ar else None) or obj.get(key,'')
-    response=templates.TemplateResponse(request=request,name='site.html',context=dict(page=page,item=item,kind=kind,data=data,settings=data['settings'],ar=ar,t=t,loc=loc))
+    response=templates.TemplateResponse(request=request,name='site.html',context=dict(page=page,item=item,kind=kind,data=data,settings=data['settings'],ar=ar,t=t,loc=loc,year=datetime.now(timezone.utc).year))
     if request.query_params.get('lang') in ('ar','en'): response.set_cookie('axiora_lang','ar' if ar else 'en',max_age=31536000,samesite='lax')
     return response
