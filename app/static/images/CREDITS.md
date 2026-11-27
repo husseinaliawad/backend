@@ -13,4 +13,4 @@ Downloaded as compressed WebP assets, maximum requested width 1440px, quality 80
 
 License: https://unsplash.com/license — allows downloading and commercial use. Attribution is appreciated and is included in illustrative photo captions. These are ordinary Unsplash photographs, not Unsplash+ assets. No Unsplash API is used.
 
-Fonts are loaded from Google Fonts: Manrope, Alexandria, and IBM Plex Sans Arabic. System fallback fonts remain available when external fonts cannot load. Technology marks are used only to identify the corresponding tools; ownership remains with their respective owners.
+Manrope, Alexandria, and IBM Plex Sans Arabic are self-hosted under `../fonts/`, with their original licenses and source information. No external font provider is contacted by the website. System fallback fonts remain available if local fonts cannot load. Technology marks are used only to identify the corresponding tools; ownership remains with their respective owners.

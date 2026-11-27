@@ -32,3 +32,6 @@ venv/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Local source/deployment archive; commit the source files directly.
+/app.zip

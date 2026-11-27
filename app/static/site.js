@@ -320,7 +320,10 @@ if(root){
 }
 if('IntersectionObserver' in window&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
   const reveal=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('revealing');reveal.unobserve(entry.target);}}),{threshold:.12});
-  $$('[data-reveal]').forEach(element=>reveal.observe(element));
+  $$('[data-reveal]').forEach(element=>{
+    const rect=element.getBoundingClientRect();
+    if(rect.top>=window.innerHeight) reveal.observe(element);
+  });
 }
 $('#copy-link')?.addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText(location.href);$('#copy-status').textContent=t('Link copied.','نُسخ الرابط.');}

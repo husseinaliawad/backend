@@ -14,7 +14,7 @@
 {% macro action(url,text,secondary=false,class_name='') -%}<a class="btn {{ 'secondary' if secondary else 'primary' }} {{ class_name }}" href="{{ url }}">{{ text }} {{ icon('arrow') }}</a>{%- endmacro %}
 {% macro heading(label,title,desc='') -%}<div class="heading" data-reveal><div class="eyebrow"><span></span>{{ label }}</div><h2>{{ title }}</h2>{% if desc %}<p>{{ desc }}</p>{% endif %}</div>{%- endmacro %}
 {% macro paragraphs(text) -%}{% for paragraph in (text or '').split('\n\n') %}{% if paragraph.strip() %}<p class="long-text">{{ paragraph }}</p>{% endif %}{% endfor %}{%- endmacro %}
-{% macro photo(name,alt,caption='',eager=false) -%}<figure class="editorial-photo"><img src="/static/images/{{ name }}.webp" data-fallback-src="/static/image-fallback.svg" alt="{{ alt }}" loading="{{ 'eager' if eager else 'lazy' }}" decoding="async" width="1440" height="960">{% if caption %}<figcaption><span>{{ caption }}</span></figcaption>{% endif %}</figure>{%- endmacro %}
+{% macro photo(name,alt,caption='',eager=false) -%}<figure class="editorial-photo"><img src="/static/images/{{ name }}.webp" srcset="/static/images/{{ name }}-720.webp 720w, /static/images/{{ name }}.webp 1440w" sizes="(max-width: 760px) 100vw, 48vw" data-fallback-src="/static/image-fallback.svg" alt="{{ alt }}" loading="{{ 'eager' if eager else 'lazy' }}" decoding="async" width="1440" height="960">{% if caption %}<figcaption><span>{{ caption }}</span></figcaption>{% endif %}</figure>{%- endmacro %}
 
 {% macro services(items) -%}
 <div class="services-grid">{% for x in items %}{% set visual=x.category if x.category in ['web','mobile','ai','cloud','design','business'] else 'business' %}

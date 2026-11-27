@@ -7,6 +7,7 @@ from io import BytesIO
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, HTTPException, Response, UploadFile, File, Depends
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import create_engine, String, Text, Integer, select, ForeignKey
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, Session
@@ -174,7 +175,21 @@ async def lifespan(app):
             for i,n in enumerate(['HTML5','CSS3','JavaScript','Python','FastAPI','SQLite','PostgreSQL']): create(s,'technologies',Content(name=n,order=i).model_dump())
     seed_portfolio_projects(engine,Record)
     yield
+class TextCompressionMiddleware:
+    """Compress HTML/JSON/CSS/JS, not already compressed image assets."""
+    def __init__(self, app):
+        self.app = app
+        self.compressed = GZipMiddleware(app, minimum_size=1024, compresslevel=4)
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get('path', '')
+        if scope['type'] != 'http' or path.startswith('/api/media/') or Path(path).suffix.lower() in {'.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.ico', '.woff', '.woff2'}:
+            await self.app(scope, receive, send)
+        else:
+            await self.compressed(scope, receive, send)
+
 app=FastAPI(title='AXIORA API',lifespan=lifespan)
+app.add_middleware(TextCompressionMiddleware)
 app.mount('/api/media',StaticFiles(directory=UPLOADS),name='media')
 @app.middleware('http')
 async def protection(request:Request,call_next):
@@ -185,13 +200,51 @@ async def protection(request:Request,call_next):
             if origin.rstrip('/') not in allowed: return Response('Origin not allowed',status_code=403)
     response=await call_next(request)
     response.headers['X-Content-Type-Options']='nosniff'
-    if request.url.path.startswith(('/api/admin','/api/portal','/api/auth')): response.headers['Cache-Control']='no-store'
+    path=request.url.path
+    if path.startswith(('/api/admin','/api/portal','/api/auth')) or path in ('/admin','/portal'):
+        response.headers['Cache-Control']='no-store'
+    elif request.method in ('GET','HEAD') and response.status_code in (200,206,304):
+        if path.startswith('/static/'):
+            if re.fullmatch(r'/static/fonts/[a-z0-9/-]+\.[a-f0-9]{12}\.woff2',path):
+                response.headers['Cache-Control']='public, max-age=31536000, immutable'
+                response.headers['Content-Type']='font/woff2'
+                return response
+            # Unversioned files remain revalidatable after deployment. Versioned
+            # CSS/JS are cached longer; their URL changes when the source changes.
+            versioned=bool(request.query_params.get('v')) and Path(path).suffix in ('.css','.js')
+            response.headers['Cache-Control']='public, max-age='+('604800' if versioned else '3600')
+        elif path.startswith('/api/media/'):
+            response.headers['Cache-Control']='private, max-age=3600'
+        elif 'text/html' in response.headers.get('content-type',''):
+            # Language varies by cookie. Do not cache HTML in a shared proxy.
+            response.headers['Cache-Control']='private, no-cache'
     return response
 @app.get('/api/health')
 def health(): return {'ok':True}
+def public_data(s, kinds):
+    # One round trip rather than querying every collection separately.
+    # Select only the collections needed by the page. Private records never enter it.
+    kinds=set(kinds)&KINDS
+    result={kind:[] for kind in KINDS}
+    result['settings']=Settings().model_dump()
+    found_settings=False
+    query=select(Record).where(Record.kind.in_(kinds|{'settings'})).order_by(Record.id.desc())
+    for record in s.scalars(query):
+        if record.kind=='settings':
+            if not found_settings:
+                result['settings'].update(json.loads(record.payload))
+                found_settings=True
+        else:
+            item=row(record)
+            if item.get('published'):
+                result[record.kind].append(item)
+    for kind in kinds:
+        result[kind].sort(key=lambda x:(x.get('order',0),-x['id']))
+    return result
+
 @app.get('/api/public')
 def public(s:Session=Depends(db)):
-    return {'settings':settings(s),**{kind:sorted([x for x in records(s,kind) if x.get('published')],key=lambda x:(x.get('order',0),-x['id'])) for kind in KINDS}}
+    return public_data(s,KINDS)
 @app.post('/api/inquiries',status_code=201)
 def inquiry(data:Inquiry,s:Session=Depends(db)):
     create(s,'inquiries',data.model_dump()|{'status':'new'}); return {'ok':True}
@@ -319,7 +372,12 @@ def media_url(value):
         return value
     if parsed.scheme or parsed.netloc or '..' in parsed.path.split('/'): return ''
     path=parsed.path.lstrip('/')
-    if path.startswith(('static/','api/media/')): return '/'+path
+    if path.startswith(('static/','api/media/')):
+        original='/'+path
+        if original in BUNDLED_PROJECT_IMAGES and original.endswith('.png'):
+            optimized=original[:-4]+'.webp'
+            if (HERE/optimized.removeprefix('/')).is_file(): return optimized
+        return original
     for prefix in ('data/uploads/','uploads/','media/'):
         if path.startswith(prefix): return '/api/media/'+path[len(prefix):]
     if re.fullmatch(r'[a-f0-9]{32}\.webp',path): return '/api/media/'+path
@@ -366,7 +424,16 @@ def reading_minutes(obj,ar=False):
     text=' '.join(str(section) for section in sections)
     return max(1,(len(text.split())+199)//200)
 
-templates.env.globals.update(media_url=media_url,public_link=public_link,details=content_details,monogram=monogram,content_date=content_date,reading_minutes=reading_minutes,default_logo=DEFAULT_LOGO)
+def static_version(name):
+    file=HERE/'static'/name
+    return hashlib.sha256(file.read_bytes()).hexdigest()[:12]
+
+ASSET_VERSIONS={name:static_version(name) for name in ('fonts.css','editorial.css','branding.css','workspace.css','site.js','theme-init.js')}
+
+def asset_url(name):
+    return '/static/'+name+'?v='+ASSET_VERSIONS[name]
+
+templates.env.globals.update(asset_url=asset_url,theme_bootstrap=(HERE/'static/theme-init.js').read_text(encoding='utf-8'),font_bootstrap=(HERE/'static/font-loading.js').read_text(encoding='utf-8'),font_preloads=json.loads((HERE/'static/fonts/manifest.json').read_text(encoding='utf-8'))['preload'],media_url=media_url,public_link=public_link,details=content_details,monogram=monogram,content_date=content_date,reading_minutes=reading_minutes,default_logo=DEFAULT_LOGO)
 PAGES={'services':'services','portfolio':'projects','products':'products','blog':'articles','careers':'jobs','clients':'clients','about':None,'contact':None,'request':None,'privacy':None,'admin':None,'portal':None}
 @app.get('/',response_class=HTMLResponse,include_in_schema=False)
 @app.get('/{page}',response_class=HTMLResponse,include_in_schema=False)
@@ -377,7 +444,13 @@ def web_page(request:Request,page:str='home',item_id:int|None=None,s:Session=Dep
         destination='/portfolio' if page=='products' else '/services'
         return RedirectResponse(destination+('?lang='+lang if lang in ('ar','en') else ''),status_code=307)
     if page!='home' and page not in PAGES: raise HTTPException(404,'Page not found')
-    data=public(s); kind=PAGES.get(page); item=None
+    kind=PAGES.get(page); item=None
+    # The footer needs services and clients; admin and portal need only branding.
+    needed=set() if page in ('admin','portal') else {'services','clients'}
+    if page=='home': needed.update({'projects','testimonials','articles'})
+    elif page=='about': needed.add('team')
+    elif kind: needed.add(kind)
+    data=public_data(s,needed)
     if item_id is not None:
         if not kind: raise HTTPException(404,'Page not found')
         item=next((x for x in data[kind] if x['id']==item_id),None)
