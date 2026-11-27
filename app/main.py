@@ -296,6 +296,9 @@ PAGES={'services':'services','portfolio':'projects','products':'products','blog'
 @app.get('/{page}',response_class=HTMLResponse,include_in_schema=False)
 @app.get('/{page}/{item_id:int}',response_class=HTMLResponse,include_in_schema=False)
 def web_page(request:Request,page:str='home',item_id:int|None=None,s:Session=Depends(db)):
+    if page=='products':
+        lang=request.query_params.get('lang')
+        return RedirectResponse('/portfolio'+('?lang='+lang if lang in ('ar','en') else ''),status_code=307)
     if page!='home' and page not in PAGES: raise HTTPException(404,'Page not found')
     data=public(s); kind=PAGES.get(page); item=None
     if item_id is not None:
